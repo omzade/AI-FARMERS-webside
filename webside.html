@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FRA IntelliMap - Forest Rights Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Earthy Greens & Neutrals -->
+    <!-- Application Structure Plan: The application is designed as a single-page application (SPA) that simulates a multi-page experience. Each "page" from the sitemap (Home, Login, Farmer Dashboard, Admin Dashboard, etc.) is a separate <section> element. JavaScript controls visibility, showing only the active section. This structure was chosen to create a fast, seamless MVP prototype that directly implements the provided wireframes and user flows within a single file. Navigation is handled client-side, mimicking the behavior of a full React/Next.js application, with simulated authentication to demonstrate both public and private user journeys. -->
+    <!-- Visualization & Content Choices: 
+        - Home Page: Report Info (Pitch, stats, how-it-works) -> Goal (Inform & Engage) -> Viz/Method (Large CTAs, animated stat counters, simple icon-based steps) -> Interaction (None, purely informational) -> Justification (Provides a clear, compelling entry point for new users).
+        - Farmer Dashboard: Report Info (List of claims, statuses, notifications) -> Goal (Organize & Inform) -> Viz/Method (Tabbed layout with a dynamic data table) -> Interaction (User can switch between 'Claims' and 'Notifications' tabs) -> Justification (Presents personal, critical information in a clean, accessible format, as per wireframes).
+        - WebGIS Map: Report Info (Interactive map with layers) -> Goal (Organize & Explore) -> Viz/Method (Static map image placeholder with an interactive layer-selection sidebar) -> Interaction (Users can toggle checkboxes for different map layers, simulating a real GIS interface) -> Justification (Effectively demonstrates the core GIS functionality without requiring a live map service).
+        - Admin Dashboard: Report Info (Verification queue, filters) -> Goal (Task-Oriented Workflow) -> Viz/Method (A filterable data table representing the claim queue) -> Interaction (Admin can filter the table by status) -> Justification (Focuses on the primary admin task of claim verification, showcasing a core feature).
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f9fafb;
+            color: #1f2937;
+        }
+        .font-noto {
+            font-family: 'Noto Sans', sans-serif;
+        }
+        .page {
+            display: none;
+        }
+        .page.active {
+            display: block;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .status-verified { background-color: #dcfce7; color: #166534; }
+        .status-under-review { background-color: #fef9c3; color: #854d0e; }
+        .status-rejected { background-color: #fee2e2; color: #991b1b; }
+        .status-submitted { background-color: #e0e7ff; color: #3730a3; }
+        .nav-link.active {
+            color: #16a34a;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- Header -->
+    <header class="bg-white/90 backdrop-blur-sm sticky top-0 z-50 shadow-md">
+        <nav class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center">
+                    <a href="#" data-page="home" class="flex-shrink-0 text-2xl font-bold text-green-700 flex items-center">
+                        <span>🌿</span>
+                        <span class="ml-2">FRA IntelliMap</span>
+                    </a>
+                </div>
+                <div class="hidden md:block">
+                    <div id="desktop-nav-links" class="ml-10 flex items-baseline space-x-4">
+                        <a href="#" data-page="how-it-works" class="nav-link text-gray-600 hover:text-green-600 px-3 py-2 rounded-md text-sm font-medium">How It Works</a>
+                        <a href="#" data-page="farmer-portal" class="nav-link text-gray-600 hover:text-green-600 px-3 py-2 rounded-md text-sm font-medium">Farmer Portal</a>
+                        <a href="#" data-page="map" class="nav-link text-gray-600 hover:text-green-600 px-3 py-2 rounded-md text-sm font-medium">WebGIS Map</a>
+                    </div>
+                </div>
+                <div id="auth-buttons-desktop" class="hidden md:block">
+                    <button data-page="login" class="bg-green-600 text-white hover:bg-green-700 px-4 py-2 rounded-md text-sm font-medium transition">Login / Register</button>
+                </div>
+                <div id="dashboard-links-desktop" class="hidden md:block">
+                     <span id="welcome-message-desktop" class="text-sm text-gray-600 mr-4"></span>
+                     <button id="logout-button-desktop" class="bg-gray-200 text-gray-700 hover:bg-gray-300 px-4 py-2 rounded-md text-sm font-medium transition">Logout</button>
+                </div>
+                <div class="-mr-2 flex md:hidden">
+                    <button id="mobile-menu-button" type="button" class="bg-gray-100 inline-flex items-center justify-center p-2 rounded-md text-gray-500 hover:text-gray-700 hover:bg-gray-200 focus:outline-none" aria-controls="mobile-menu" aria-expanded="false">
+                        <span class="sr-only">Open main menu</span>
+                        <span id="menu-icon-open">☰</span>
+                        <span id="menu-icon-close" class="hidden">✖</span>
+                    </button>
+                </div>
+            </div>
+        </nav>
+        <div class="md:hidden hidden" id="mobile-menu">
+            <div id="mobile-nav-links" class="px-2 pt-2 pb-3 space-y-1 sm:px-3">
+                <a href="#" data-page="home" class="nav-link text-gray-600 hover:bg-gray-100 hover:text-green-600 block px-3 py-2 rounded-md text-base font-medium">Home</a>
+                <a href="#" data-page="how-it-works" class="nav-link text-gray-600 hover:bg-gray-100 hover:text-green-600 block px-3 py-2 rounded-md text-base font-medium">How It Works</a>
+                <a href="#" data-page="farmer-portal" class="nav-link text-gray-600 hover:bg-gray-100 hover:text-green-600 block px-3 py-2 rounded-md text-base font-medium">Farmer Portal</a>
+                <a href="#" data-page="map" class="nav-link text-gray-600 hover:bg-gray-100 hover:text-green-600 block px-3 py-2 rounded-md text-base font-medium">WebGIS Map</a>
+            </div>
+             <div id="auth-buttons-mobile" class="px-5 py-3">
+                <button data-page="login" class="w-full bg-green-600 text-white hover:bg-green-700 px-4 py-2 rounded-md text-base font-medium transition">Login / Register</button>
+            </div>
+            <div id="dashboard-links-mobile" class="hidden px-5 py-3 border-t border-gray-200">
+                <div id="welcome-message-mobile" class="text-base font-medium text-gray-700 mb-2"></div>
+                <button id="logout-button-mobile" class="w-full bg-gray-200 text-gray-700 hover:bg-gray-300 px-4 py-2 rounded-md text-base font-medium transition">Logout</button>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <!-- Home Page -->
+        <section id="home" class="page">
+            <div class="relative bg-green-50">
+                <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-24 lg:py-32 text-center">
+                    <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-green-800 tracking-tight">A Smart, Transparent System for Forest Rights</h1>
+                    <p class="mt-4 max-w-2xl mx-auto text-lg sm:text-xl text-gray-600">Get faster claim approvals using your phone. Our AI-powered platform makes the Forest Rights Act (FRA) process simple, fair, and digital.</p>
+                    <div class="mt-8 flex justify-center gap-4 flex-wrap">
+                        <a href="tel:1800-000-0000" class="inline-flex items-center justify-center px-8 py-4 border border-transparent text-lg font-semibold rounded-lg text-white bg-green-600 hover:bg-green-700 shadow-lg transform hover:scale-105 transition-transform duration-300">
+                           📞 CALL NOW: 1800-XXX-XXXX
+                        </a>
+                         <button data-page="login" class="inline-flex items-center justify-center px-8 py-4 border-2 border-green-600 text-lg font-semibold rounded-lg text-green-700 bg-white hover:bg-green-50 shadow-lg transform hover:scale-105 transition-transform duration-300">
+                            Login with Mobile
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white py-12">
+                <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
+                        <div class="p-4">
+                            <div class="text-4xl font-bold text-green-600" data-target="10000">0</div>
+                            <p class="mt-2 text-base text-gray-500">Claims Processed</p>
+                        </div>
+                        <div class="p-4">
+                             <div class="text-4xl font-bold text-green-600" data-target="500">0</div>
+                            <p class="mt-2 text-base text-gray-500">Villages Covered</p>
+                        </div>
+                        <div class="p-4">
+                             <div class="text-4xl font-bold text-green-600" data-target="80">0</div>
+                            <p class="mt-2 text-base text-gray-500">Faster Approvals (%)</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+             <div class="py-16 sm:py-20 bg-gray-50">
+                <div class="container mx-auto px-4 sm:px-6 lg:px-8 text-center">
+                    <h2 class="text-3xl font-bold text-gray-800">How It Works in 3 Simple Steps</h2>
+                    <div class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-10">
+                        <div class="flex flex-col items-center">
+                            <div class="flex items-center justify-center h-20 w-20 rounded-full bg-green-100 text-green-600 text-4xl">📞</div>
+                            <h3 class="mt-5 text-lg font-semibold">1. Call & Explain</h3>
+                            <p class="mt-2 text-base text-gray-600">Use your phone to call our toll-free number and describe your claim. No internet needed.</p>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <div class="flex items-center justify-center h-20 w-20 rounded-full bg-green-100 text-green-600 text-4xl">🧠</div>
+                            <h3 class="mt-5 text-lg font-semibold">2. AI Verifies</h3>
+                            <p class="mt-2 text-base text-gray-600">Our smart technology reads your documents and checks for errors automatically.</p>
+                        </div>
+                         <div class="flex flex-col items-center">
+                            <div class="flex items-center justify-center h-20 w-20 rounded-full bg-green-100 text-green-600 text-4xl">📱</div>
+                            <h3 class="mt-5 text-lg font-semibold">3. Get Updates</h3>
+                            <p class="mt-2 text-base text-gray-600">Receive SMS alerts on your phone about your claim status and scheme eligibility.</p>
+                        </div>
+                    </div>
+                     <button data-page="how-it-works" class="mt-12 text-green-600 font-semibold hover:text-green-800">Learn More →</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- How It Works Page -->
+        <section id="how-it-works" class="page py-16 sm:py-24">
+            <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center max-w-3xl mx-auto">
+                    <h1 class="text-3xl sm:text-4xl font-bold text-gray-900">Your Claim Journey, Simplified</h1>
+                    <p class="mt-4 text-lg text-gray-600">Follow these steps to get your Forest Rights claim processed. We are here to help you at every stage.</p>
+                </div>
+                <div class="mt-16 max-w-4xl mx-auto space-y-12">
+                    <div class="flex flex-col md:flex-row items-center gap-8">
+                        <div class="flex-shrink-0 text-6xl bg-green-100 p-6 rounded-full">📄</div>
+                        <div>
+                            <h2 class="text-2xl font-semibold">1. Place a Call or Upload Documents</h2>
+                            <p class="mt-2 text-gray-600">Start by calling our toll-free number <a href="tel:1800-XXX-XXXX" class="font-bold text-green-600">1800-XXX-XXXX</a>. The automated system will guide you in your local language. Alternatively, if you are logged in, you can upload clear photos of your claim documents directly on the portal.</p>
+                        </div>
+                    </div>
+                     <div class="flex flex-col md:flex-row-reverse items-center gap-8">
+                        <div class="flex-shrink-0 text-6xl bg-green-100 p-6 rounded-full">🧠</div>
+                        <div>
+                            <h2 class="text-2xl font-semibold">2. Our AI System Reads Your Claim</h2>
+                            <p class="mt-2 text-gray-600">Our advanced Document AI technology automatically reads the information from your documents or call transcript. It intelligently extracts key details like your name, village, and land area, checking for errors and potential duplicates.</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-col md:flex-row items-center gap-8">
+                        <div class="flex-shrink-0 text-6xl bg-green-100 p-6 rounded-full">🗺️</div>
+                        <div>
+                            <h2 class="text-2xl font-semibold">3. Your Claim is Placed on the Map</h2>
+                            <p class="mt-2 text-gray-600">Once the information is verified, your claim is securely plotted on our digital Geo-Analytics Map. This allows government officers to see the exact location and boundaries, speeding up the official verification process.</p>
+                        </div>
+                    </div>
+                     <div class="flex flex-col md:flex-row-reverse items-center gap-8">
+                        <div class="flex-shrink-0 text-6xl bg-green-100 p-6 rounded-full">📱</div>
+                        <div>
+                            <h2 class="text-2xl font-semibold">4. Get SMS Alerts & Scheme Info</h2>
+                            <p class="mt-2 text-gray-600">You will receive instant SMS updates on your registered mobile number at every stage: when your claim is submitted, under review, and approved or rejected. Our system will also notify you about government schemes you may be eligible for.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Farmer Portal Page -->
+        <section id="farmer-portal" class="page py-16 sm:py-24">
+             <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center max-w-3xl mx-auto">
+                    <h1 class="text-3xl sm:text-4xl font-bold text-gray-900">Start by Calling Us</h1>
+                    <p class="mt-4 text-lg text-gray-600">Our easiest and fastest method. No smartphone or internet is required.</p>
+                    <div class="my-8 p-6 border-4 border-dashed border-green-500 rounded-lg bg-green-50">
+                        <div class="text-4xl sm:text-5xl font-bold text-green-700 tracking-wider">1800-XXX-XXXX</div>
+                        <p class="mt-2 text-gray-600">Toll-Free Number</p>
+                    </div>
+                </div>
+
+                <div class="mt-16 max-w-4xl mx-auto">
+                    <h2 class="text-2xl font-semibold text-center">How the Phone System Works</h2>
+                    <ol class="mt-8 relative border-l border-gray-200 space-y-10">
+                        <li class="ml-6">
+                            <span class="absolute flex items-center justify-center w-8 h-8 bg-green-100 rounded-full -left-4 ring-8 ring-white">1</span>
+                            <h3 class="font-semibold">Call the Number</h3>
+                            <p class="text-gray-600">Call the number above from your mobile phone.</p>
+                        </li>
+                        <li class="ml-6">
+                           <span class="absolute flex items-center justify-center w-8 h-8 bg-green-100 rounded-full -left-4 ring-8 ring-white">2</span>
+                            <h3 class="font-semibold">Explain Your Claim</h3>
+                            <p class="text-gray-600">Choose your language and follow the instructions to explain your land claim to the automated system.</p>
+                        </li>
+                        <li class="ml-6">
+                           <span class="absolute flex items-center justify-center w-8 h-8 bg-green-100 rounded-full -left-4 ring-8 ring-white">3</span>
+                            <h3 class="font-semibold">Receive SMS Summary</h3>
+                            <p class="text-gray-600">After your call, you will receive an SMS with a summary of your query and a reference ID.</p>
+                        </li>
+                         <li class="ml-6">
+                           <span class="absolute flex items-center justify-center w-8 h-8 bg-green-100 rounded-full -left-4 ring-8 ring-white">4</span>
+                            <h3 class="font-semibold">Get Notified of Updates</h3>
+                            <p class="text-gray-600">An officer will review your claim and you will be notified via SMS.</p>
+                        </li>
+                    </ol>
+                </div>
+            </div>
+        </section>
+
+        <!-- WebGIS Map Page -->
+        <section id="map" class="page">
+             <div class="flex flex-col md:flex-row h-[calc(100vh-4rem)]">
+                <aside class="w-full md:w-80 lg:w-96 bg-white p-6 overflow-y-auto border-r">
+                    <h2 class="text-xl font-bold mb-4">FRA Map Explorer</h2>
+                    <div class="relative mb-4">
+                        <input type="text" placeholder="Search by Village, District..." class="w-full pl-4 pr-10 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-green-500">
+                        <button class="absolute right-2 top-2 text-gray-500">🔍</button>
+                    </div>
+                    <div id="layer-controls">
+                        <h3 class="text-lg font-semibold mb-2">Map Layers</h3>
+                        <label class="flex items-center space-x-3 p-2 rounded-md hover:bg-gray-100">
+                            <input type="checkbox" class="h-5 w-5 rounded text-green-600 focus:ring-green-500" checked>
+                            <span class="text-gray-700">Verified Claims</span>
+                        </label>
+                        <label class="flex items-center space-x-3 p-2 rounded-md hover:bg-gray-100">
+                            <input type="checkbox" class="h-5 w-5 rounded text-green-600 focus:ring-green-500">
+                            <span class="text-gray-700">Land Use (Forest, Agri)</span>
+                        </label>
+                         <label class="flex items-center space-x-3 p-2 rounded-md hover:bg-gray-100">
+                            <input type="checkbox" class="h-5 w-5 rounded text-green-600 focus:ring-green-500">
+                            <span class="text-gray-700">Water Bodies</span>
+                        </label>
+                         <label class="flex items-center space-x-3 p-2 rounded-md hover:bg-gray-100">
+                            <input type="checkbox" class="h-5 w-5 rounded text-green-600 focus:ring-green-500">
+                            <span class="text-gray-700">Scheme Areas</span>
+                        </label>
+                        <div id="admin-layers" class="hidden mt-4 pt-4 border-t">
+                             <h3 class="text-lg font-semibold mb-2">Admin View</h3>
+                             <label class="flex items-center space-x-3 p-2 rounded-md hover:bg-gray-100">
+                                <input type="checkbox" class="h-5 w-5 rounded text-green-600 focus:ring-green-500">
+                                <span class="text-gray-700">Pending Claims</span>
+                            </label>
+                             <label class="flex items-center space-x-3 p-2 rounded-md hover:bg-gray-100">
+                                <input type="checkbox" class="h-5 w-5 rounded text-green-600 focus:ring-green-500">
+                                <span class="text-gray-700">Rejected Claims</span>
+                            </label>
+                        </div>
+                    </div>
+                </aside>
+                <div class="flex-1 bg-gray-200 bg-cover bg-center" style="background-image: url('https://placehold.co/1200x800/e2e8f0/64748b?text=GIS+Map+View');">
+                    <!-- Map would be rendered here -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Login Page -->
+        <section id="login" class="page py-16 sm:py-24 bg-gray-50">
+            <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="max-w-md mx-auto bg-white rounded-lg shadow-lg p-8">
+                     <div class="text-center">
+                         <h2 class="text-2xl font-bold text-gray-800">Login or Register</h2>
+                         <p class="mt-2 text-gray-600">Use your mobile number to continue.</p>
+                     </div>
+                     <form id="login-form" class="mt-8 space-y-6">
+                         <div>
+                            <label for="mobileNumber" class="sr-only">Mobile Number</label>
+                            <input id="mobileNumber" name="mobileNumber" type="tel" required class="w-full px-4 py-3 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500" placeholder="Mobile Number (+91)">
+                         </div>
+                         <div id="otp-field" class="hidden">
+                            <label for="otp" class="sr-only">OTP</label>
+                            <input id="otp" name="otp" type="text" class="w-full px-4 py-3 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500" placeholder="Enter OTP">
+                         </div>
+                         <div id="login-error" class="text-red-500 text-sm text-center hidden"></div>
+                         <div>
+                            <button id="get-otp-button" type="submit" class="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500">Get OTP</button>
+                             <button id="login-button" type="submit" class="hidden w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500">Login</button>
+                         </div>
+                     </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- Farmer Dashboard Page -->
+        <section id="farmer-dashboard" class="page py-12 sm:py-16 bg-gray-50">
+             <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between items-center mb-8">
+                    <h1 class="text-3xl font-bold">My Dashboard</h1>
+                    <button class="bg-green-600 text-white hover:bg-green-700 px-4 py-2 rounded-md font-medium">➕ Upload New Claim</button>
+                </div>
+                <div>
+                    <div class="border-b border-gray-200">
+                        <nav class="-mb-px flex space-x-8" aria-label="Tabs">
+                            <button id="claims-tab" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm text-green-600 border-green-500">My Claims & Calls</button>
+                            <button id="notifications-tab" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm text-gray-500 hover:text-gray-700 border-transparent hover:border-gray-300">Notifications</button>
+                        </nav>
+                    </div>
+                    <div id="claims-content" class="mt-8">
+                        <div class="shadow overflow-hidden border-b border-gray-200 sm:rounded-lg">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Claim ID</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="claims-table-body" class="bg-white divide-y divide-gray-200">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                     <div id="notifications-content" class="hidden mt-8">
+                        <div id="notifications-list" class="space-y-4">
+                        </div>
+                    </div>
+                </div>
+             </div>
+        </section>
+        
+        <!-- Admin Dashboard Page -->
+        <section id="admin-dashboard" class="page">
+             <div class="flex h-[calc(100vh-4rem)] bg-gray-100">
+                <aside class="w-64 bg-white shadow-md">
+                    <div class="p-6">
+                        <h2 class="text-xl font-bold text-gray-800">Admin Panel</h2>
+                    </div>
+                    <nav class="mt-2">
+                        <a href="#" class="block py-2.5 px-6 bg-green-100 text-green-700 font-semibold">Verification Queue</a>
+                        <a href="#" class="block py-2.5 px-6 text-gray-600 hover:bg-gray-100">Map Monitoring</a>
+                        <a href="#" class="block py-2.5 px-6 text-gray-600 hover:bg-gray-100">Reports & Export</a>
+                    </nav>
+                </aside>
+                <div class="flex-1 flex flex-col overflow-hidden">
+                    <div class="p-6">
+                        <h1 class="text-2xl font-bold text-gray-800">Verification Queue</h1>
+                        <div class="mt-4 flex items-center space-x-4">
+                            <select id="admin-status-filter" class="border-gray-300 rounded-md shadow-sm">
+                                <option value="all">All Statuses</option>
+                                <option value="Pending">Pending</option>
+                                <option value="Verified">Verified</option>
+                                <option value="Rejected">Rejected</option>
+                            </select>
+                            <input type="text" placeholder="Filter by District..." class="border-gray-300 rounded-md shadow-sm">
+                        </div>
+                         <div class="mt-2 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4" role="alert">
+                           <p class="font-bold">Alert</p>
+                           <p>5 new claims have been flagged as potential duplicates. <a href="#" class="font-semibold underline">Review Now</a></p>
+                        </div>
+                    </div>
+                    <div class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-100 p-6">
+                        <div class="shadow overflow-hidden border-b border-gray-200 sm:rounded-lg">
+                             <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Claim ID</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Farmer Name</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-queue-body" class="bg-white divide-y divide-gray-200">
+                                    <!-- Rows will be injected here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-gray-800 text-white">
+        <div class="container mx-auto py-6 px-4 sm:px-6 lg:px-8 text-center">
+            <p class="font-semibold">🌿 Empowering Communities • Protecting Forests • Enabling Transparency 🌿</p>
+            <p class="mt-2 text-sm text-gray-400">&copy; 2025 FRA IntelliMap Team. All Rights Reserved.</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const appState = {
+                currentPage: 'home',
+                isLoggedIn: false,
+                user: null,
+                userRole: 'farmer' // can be 'farmer' or 'admin'
+            };
+
+            const pages = document.querySelectorAll('.page');
+            const navLinks = document.querySelectorAll('.nav-link');
+            const pageButtons = document.querySelectorAll('[data-page]');
+            const mobileMenuButton = document.getElementById('mobile-menu-button');
+            const mobileMenu = document.getElementById('mobile-menu');
+            
+            // --- MOCK DATA ---
+            const mockFarmerClaims = [
+                { claimId: 'claim-uuid-12345', submissionDate: '2025-10-07', submissionType: 'Audio Call', status: 'Under Review' },
+                { claimId: 'claim-uuid-12333', submissionDate: '2025-09-28', submissionType: 'Document Upload', status: 'Verified' },
+                { claimId: 'claim-uuid-12300', submissionDate: '2025-09-15', submissionType: 'Audio Call', status: 'Rejected' }
+            ];
+
+            const mockNotifications = [
+                { date: '2025-10-02', type: 'scheme', message: 'Congratulations! Based on your verified claim, you may be eligible for the PM-KISAN scheme.' },
+                { date: '2025-10-01', type: 'status', message: "Your claim #12345 has been received and is now 'Under Review'."},
+                { date: '2025-09-29', type: 'action', message: "Action Required for claim #12290. The uploaded document is not clear. Please re-upload a clearer image."}
+            ];
+            
+            const mockAdminQueue = [
+                 { claimId: 'claim-uuid-12345', farmerName: 'Ramesh Kumar', submissionDate: '2025-10-07', submissionType: 'Audio Call', status: 'Pending' },
+                 { claimId: 'claim-uuid-12344', farmerName: 'Sita Devi', submissionDate: '2025-10-07', submissionType: 'Document Upload', status: 'Pending' },
+                 { claimId: 'claim-uuid-12333', farmerName: 'Amit S.', submissionDate: '2025-09-28', submissionType: 'Document Upload', status: 'Verified' },
+                 { claimId: 'claim-uuid-12300', farmerName: 'Priya M.', submissionDate: '2025-09-15', submissionType: 'Audio Call', status: 'Rejected' },
+            ];
+
+            // --- UI UPDATE FUNCTIONS ---
+            function showPage(pageId) {
+                appState.currentPage = pageId;
+                pages.forEach(page => {
+                    page.classList.toggle('active', page.id === pageId);
+                });
+                window.scrollTo(0, 0);
+                updateNavLinks();
+                if (mobileMenu && !mobileMenu.classList.contains('hidden')) {
+                    mobileMenu.classList.add('hidden');
+                    document.getElementById('menu-icon-open').classList.remove('hidden');
+                    document.getElementById('menu-icon-close').classList.add('hidden');
+                }
+            }
+            
+            function updateNavLinks() {
+                navLinks.forEach(link => {
+                    link.classList.toggle('active', link.dataset.page === appState.currentPage);
+                });
+            }
+
+            function updateAuthStateUI() {
+                const authDesktop = document.getElementById('auth-buttons-desktop');
+                const authMobile = document.getElementById('auth-buttons-mobile');
+                const dashDesktop = document.getElementById('dashboard-links-desktop');
+                const dashMobile = document.getElementById('dashboard-links-mobile');
+                const welcomeDesktop = document.getElementById('welcome-message-desktop');
+                const welcomeMobile = document.getElementById('welcome-message-mobile');
+                const adminLayers = document.getElementById('admin-layers');
+
+                if (appState.isLoggedIn) {
+                    authDesktop.classList.add('hidden');
+                    authMobile.classList.add('hidden');
+                    dashDesktop.classList.remove('hidden');
+                    dashMobile.classList.remove('hidden');
+                    
+                    const welcomeMessage = `Welcome, ${appState.user.name}!`;
+                    welcomeDesktop.textContent = welcomeMessage;
+                    welcomeMobile.textContent = welcomeMessage;
+                    
+                    adminLayers.classList.toggle('hidden', appState.userRole !== 'admin');
+
+                } else {
+                    authDesktop.classList.remove('hidden');
+                    authMobile.classList.remove('hidden');
+                    dashDesktop.classList.add('hidden');
+                    dashMobile.classList.add('hidden');
+                    adminLayers.classList.add('hidden');
+                }
+            }
+
+            // --- PAGE-SPECIFIC RENDER FUNCTIONS ---
+            function renderFarmerDashboard() {
+                const claimsBody = document.getElementById('claims-table-body');
+                const notificationsList = document.getElementById('notifications-list');
+                const statusClasses = {
+                    'Verified': 'status-verified',
+                    'Under Review': 'status-under-review',
+                    'Rejected': 'status-rejected',
+                    'Submitted': 'status-submitted'
+                };
+                
+                claimsBody.innerHTML = mockFarmerClaims.map(claim => `
+                    <tr>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${claim.claimId.split('-').pop()}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${claim.submissionDate}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${claim.submissionType}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm"><span class="status-badge ${statusClasses[claim.status]}">${claim.status}</span></td>
+                    </tr>
+                `).join('');
+
+                notificationsList.innerHTML = mockNotifications.map(notif => {
+                     const icon = notif.type === 'scheme' ? '⭐' : notif.type === 'action' ? '⚠️' : 'ℹ️';
+                     return `<div class="p-4 bg-white rounded-lg shadow-sm flex items-start space-x-4">
+                                <div class="text-xl">${icon}</div>
+                                <div>
+                                    <p class="text-sm text-gray-500">${notif.date}</p>
+                                    <p class="text-gray-800">${notif.message}</p>
+                                </div>
+                             </div>`;
+                }).join('');
+            }
+            
+            function renderAdminDashboard(filter = 'all') {
+                const queueBody = document.getElementById('admin-queue-body');
+                const statusClasses = {
+                    'Verified': 'status-verified',
+                    'Pending': 'status-under-review',
+                    'Rejected': 'status-rejected'
+                };
+
+                const filteredQueue = filter === 'all' 
+                    ? mockAdminQueue 
+                    : mockAdminQueue.filter(claim => claim.status === filter);
+
+                queueBody.innerHTML = filteredQueue.map(claim => `
+                     <tr>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${claim.claimId.split('-').pop()}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${claim.farmerName}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${claim.submissionDate}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${claim.submissionType}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm"><span class="status-badge ${statusClasses[claim.status]}">${claim.status}</span></td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                            <a href="#" class="text-green-600 hover:text-green-900">View/Verify</a>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            // --- EVENT LISTENERS ---
+            pageButtons.forEach(button => {
+                button.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    showPage(button.dataset.page);
+                });
+            });
+
+            mobileMenuButton.addEventListener('click', () => {
+                mobileMenu.classList.toggle('hidden');
+                document.getElementById('menu-icon-open').classList.toggle('hidden');
+                document.getElementById('menu-icon-close').classList.toggle('hidden');
+            });
+            
+            // Login form logic
+            const loginForm = document.getElementById('login-form');
+            const mobileInput = document.getElementById('mobileNumber');
+            const otpField = document.getElementById('otp-field');
+            const otpInput = document.getElementById('otp');
+            const getOtpBtn = document.getElementById('get-otp-button');
+            const loginBtn = document.getElementById('login-button');
+            const loginError = document.getElementById('login-error');
+
+            loginForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                if (!otpField.classList.contains('hidden')) { // This is the login step
+                    if (mobileInput.value === '9876543210' && otpInput.value === '123456') { // Simulate successful Farmer login
+                        appState.isLoggedIn = true;
+                        appState.user = { id: 'user-uuid-123', name: 'Ramesh Kumar', village: 'Ramgarh'};
+                        appState.userRole = 'farmer';
+                        updateAuthStateUI();
+                        renderFarmerDashboard();
+                        showPage('farmer-dashboard');
+                    } else if (mobileInput.value === '1234567890' && otpInput.value === '654321') { // Simulate successful Admin login
+                         appState.isLoggedIn = true;
+                         appState.user = { id: 'admin-uuid-007', name: 'Officer Singh'};
+                         appState.userRole = 'admin';
+                         updateAuthStateUI();
+                         renderAdminDashboard();
+                         showPage('admin-dashboard');
+                    } else {
+                        loginError.textContent = "Invalid mobile number or OTP.";
+                        loginError.classList.remove('hidden');
+                    }
+                } else { // This is the get OTP step
+                    if(mobileInput.value) {
+                         otpField.classList.remove('hidden');
+                         getOtpBtn.classList.add('hidden');
+                         loginBtn.classList.remove('hidden');
+                         loginError.classList.add('hidden');
+                    }
+                }
+            });
+            
+            // Logout logic
+            ['logout-button-desktop', 'logout-button-mobile'].forEach(id => {
+                 document.getElementById(id).addEventListener('click', () => {
+                    appState.isLoggedIn = false;
+                    appState.user = null;
+                    appState.userRole = 'farmer';
+                    updateAuthStateUI();
+                    showPage('home');
+                });
+            });
+
+            // Farmer Dashboard Tabs
+            const claimsTab = document.getElementById('claims-tab');
+            const notificationsTab = document.getElementById('notifications-tab');
+            const claimsContent = document.getElementById('claims-content');
+            const notificationsContent = document.getElementById('notifications-content');
+            
+            claimsTab.addEventListener('click', () => {
+                claimsContent.classList.remove('hidden');
+                notificationsContent.classList.add('hidden');
+                claimsTab.classList.add('text-green-600', 'border-green-500');
+                notificationsTab.classList.remove('text-green-600', 'border-green-500');
+            });
+            notificationsTab.addEventListener('click', () => {
+                claimsContent.classList.add('hidden');
+                notificationsContent.classList.remove('hidden');
+                claimsTab.classList.remove('text-green-600', 'border-green-500');
+                notificationsTab.classList.add('text-green-600', 'border-green-500');
+            });
+
+            // Admin dashboard filter
+            document.getElementById('admin-status-filter').addEventListener('change', (e) => {
+                renderAdminDashboard(e.target.value);
+            });
+            
+            // Homepage counter animation
+            const counters = document.querySelectorAll('[data-target]');
+            const speed = 200; 
+            const animateCounters = () => {
+                counters.forEach(counter => {
+                    const updateCount = () => {
+                        const target = +counter.getAttribute('data-target');
+                        const count = +counter.innerText;
+                        const inc = target / speed;
+                        if (count < target) {
+                            counter.innerText = Math.ceil(count + inc);
+                            setTimeout(updateCount, 10);
+                        } else {
+                            counter.innerText = target.toLocaleString();
+                        }
+                    };
+                    updateCount();
+                });
+            };
+            
+            // --- INITIALIZATION ---
+            function init() {
+                showPage(appState.currentPage);
+                updateAuthStateUI();
+                animateCounters();
+            }
+
+            init();
+        });
+    </script>
+</body>
+</html>
